@@ -1,0 +1,54 @@
+// Class diagram - reflects the real classes in the source code.
+// Render with:  dot -Tpng -Gdpi=150 class_diagram.dot -o class_diagram.png
+digraph ClassDiagram {
+    rankdir=BT;
+    graph [fontname="Helvetica", nodesep=0.45, ranksep=0.7, pad=0.3, splines=true];
+    node  [shape=record, fontname="Helvetica", fontsize=10, style=filled, fillcolor="#FFFFFF"];
+    edge  [fontname="Helvetica", fontsize=9];
+
+    // ---------------- Models ----------------
+    BaseModel [fillcolor="#FFF2CC", label="{BaseModel|- _id : int\l|+ id : int \{property\}\l}"];
+    Book [fillcolor="#FFF2CC", label="{Book|- _title : str\l- _author : str\l- _isbn : str\l- _year : int\l- _quantity : int\l|+ is_available() : bool\l}"];
+    Member [fillcolor="#FFF2CC", label="{Member|- _name : str\l- _email : str\l- _phone : str\l- _member_type : str\l|}"];
+    Loan [fillcolor="#FFF2CC", label="{Loan|+ FINE_PER_DAY : int = 5\l+ book_id : int\l+ member_id : int\l+ date_borrowed : date\l- _date_due : date\l+ returned : bool\l+ date_returned : date\l|+ days_late(today) : int\l+ calculate_fine(today) : int\l+ status(today) : str\l}"];
+    Book -> BaseModel [arrowhead=empty];
+    Member -> BaseModel [arrowhead=empty];
+    Loan -> BaseModel [arrowhead=empty];
+
+    // ---------------- Database + Repositories ----------------
+    DatabaseConnection [fillcolor="#E1D5E7", label="{\<\<Singleton\>\>\nDatabaseConnection|- _instance : DatabaseConnection\l- _connection\l|+ get_connection()\l+ close()\l+ settings() : dict\l}"];
+    BaseRepository [fillcolor="#DAE8FC", label="{\<\<abstract\>\>\nBaseRepository|# _db : DatabaseConnection\l|+ add(entity) : int \{abstract\}\l+ get_all() : list \{abstract\}\l+ get_by_id(id) \{abstract\}\l+ update(entity) \{abstract\}\l+ delete(id) \{abstract\}\l# _execute(query, params, fetch)\l}"];
+    BookRepository   [fillcolor="#DAE8FC", label="{BookRepository||+ add(book)\l+ get_all() : list[Book]\l+ get_by_id(id) : Book\l+ update(book)\l+ delete(id)\l}"];
+    MemberRepository [fillcolor="#DAE8FC", label="{MemberRepository||+ add(member)\l+ get_all() : list[Member]\l+ get_by_id(id) : Member\l+ update(member)\l+ delete(id)\l}"];
+    LoanRepository   [fillcolor="#DAE8FC", label="{LoanRepository||+ add(loan)\l+ get_all() : list[Loan]\l+ get_by_id(id) : Loan\l+ update(loan)\l+ delete(id)\l}"];
+    BookRepository -> BaseRepository [arrowhead=empty];
+    MemberRepository -> BaseRepository [arrowhead=empty];
+    LoanRepository -> BaseRepository [arrowhead=empty];
+    BaseRepository -> DatabaseConnection [arrowhead=vee, style=dashed, label="uses"];
+
+    // ---------------- Controller ----------------
+    UndoStack [fillcolor="#D5E8D4", label="{UndoStack|- _items : list\l|+ push(description, undo_fn)\l+ pop()\l+ is_empty() : bool\l}"];
+    LibraryController [fillcolor="#D5E8D4", label="{LibraryController|- _books : dict[int, Book]\l- _members : dict[int, Member]\l- _undo : UndoStack\l- _observers : list\l|+ subscribe(callback)\l+ list_books(query) / add_book() / update_book() / delete_book()\l+ list_members(query) / add_member() / update_member() / delete_member()\l+ list_loans() / borrow_book() / return_book()\l+ update_loan_due_date() / delete_loan()\l+ undo() : str\l+ export_csv(path, header, rows)\l}"];
+    LibraryController -> BookRepository   [arrowhead=vee, label="uses"];
+    LibraryController -> MemberRepository [arrowhead=vee, label="uses"];
+    LibraryController -> LoanRepository   [arrowhead=vee, label="uses"];
+    LibraryController -> UndoStack [arrowhead=diamond, label="1"];
+    LibraryController -> Book   [arrowhead=vee, style=dashed, label="creates / caches"];
+    LibraryController -> Member [arrowhead=vee, style=dashed];
+    LibraryController -> Loan   [arrowhead=vee, style=dashed];
+
+    // ---------------- Views ----------------
+    CrudTab [fillcolor="#F8CECC", label="{\<\<abstract\>\>\nCrudTab|# _controller : LibraryController\l# _selected_id : int\l|+ fetch_rows(query) \{abstract\}\l+ fetch_values(id) \{abstract\}\l+ create(values) \{abstract\}\l+ modify(id, values) \{abstract\}\l+ remove(id) \{abstract\}\l+ refresh()\l+ on_add() / on_update() / on_delete()\l}"];
+    BooksTab   [fillcolor="#F8CECC", label="{BooksTab||}"];
+    MembersTab [fillcolor="#F8CECC", label="{MembersTab||}"];
+    LoansTab   [fillcolor="#F8CECC", label="{LoansTab|- _book_choices : dict\l- _member_choices : dict\l|+ on_borrow()\l+ on_return()\l+ on_update_due()\l+ on_delete()\l+ refresh()\l}"];
+    MainWindow [fillcolor="#F8CECC", label="{MainWindow|- _controller\l- _tabs : list\l|+ refresh_all()\l+ on_undo()\l}"];
+    BooksTab -> CrudTab [arrowhead=empty];
+    MembersTab -> CrudTab [arrowhead=empty];
+    CrudTab -> LibraryController [arrowhead=vee, label="calls"];
+    LoansTab -> LibraryController [arrowhead=vee, label="calls"];
+    MainWindow -> BooksTab   [arrowhead=diamond];
+    MainWindow -> MembersTab [arrowhead=diamond];
+    MainWindow -> LoansTab   [arrowhead=diamond];
+    MainWindow -> LibraryController [arrowhead=vee, style=dashed, label="subscribes (Observer)"];
+}
